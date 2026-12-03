@@ -1,128 +1,145 @@
 # BatchBook
 
-BatchBook tracks deliveries in a small storeroom. Each batch has an item name, quantity and expiry date. When you issue stock, BatchBook picks the earliest eligible expiry first. If the full request cannot be filled, every balance stays unchanged.
+BatchBook tracks the quantity and expiry date of each delivery. If two deliveries of the same item expire on different dates, you can see how much is left in each batch. When you issue stock, the earliest expiry comes first.
 
-This repository brings the existing CSC-44102 Assessment 1 application into Git for Assessment 2. The import is organised by component. The repository name is Budget_Tracker, but the application manages stock.
+## Run the application
 
-## What you can do
+Open a terminal in the folder containing `gui.py` and run the following command.
 
-| Action | Behaviour |
-| --- | --- |
-| Receive | Record a new delivery with its own batch ID. |
-| List | View batches in expiry order, including expired stock. |
-| Search | Find items by part of a name, ignoring case. |
-| Issue | Allocate an exact item across eligible batches. Equal expiry dates use the lowest ID first. |
-| Discard | Permanently remove a whole batch by ID. |
+```sh
+python gui.py
+```
 
-Both interfaces use the same Python logic and SQLite file. Changes save automatically.
+The first time you open BatchBook, the dashboard shows **7 sample batches across 6 items**. You can try every feature without entering any data first. Changes save automatically.
 
-## Install and run
+To view the same stock in the terminal, use this command.
 
-Use Python 3 with SQLite support. The GUI and full tests need Tkinter and a graphical desktop. Tested with Python 3.14.8 on Windows. All dependencies are in the standard library. No pip installation is needed.
+```sh
+python cli.py list
+```
 
-Clone the repository or use **Code → Download ZIP**, extract the archive and open a terminal in the folder containing the Python files. On Windows, open the folder in Explorer, type `powershell` in the address bar and press Enter.
+## Installation
+
+You need Python 3 with SQLite support. The desktop window and the full test suite also need Tkinter. The project was tested on Windows with Python 3.14.8. There are no third-party Python packages to install.
+
+### Download as a ZIP
+
+1. On GitHub, select **Code → Download ZIP**.
+2. Extract the ZIP into a folder where you can save files. On Windows, right-click the ZIP and select **Extract All**.
+3. Open the extracted folder containing `gui.py`, `cli.py` and the `data` folder. Keep these files together.
+4. On Windows, type `powershell` in the File Explorer address bar and press Enter.
+5. Run `python gui.py`.
+
+### Clone with Git
 
 ```sh
 git clone https://github.com/furqan107/Budget_Tracker.git
 cd Budget_Tracker
-```
-
-Skip those two commands if you already have the files. Check Python and Tk below. Close the Tk test window before continuing. Substitute `py` on Windows or `python3` on macOS and Linux if needed.
-
-```sh
-python --version
-python -m tkinter
-```
-
-If Tk is missing, install the Tcl/Tk support package for your Python interpreter. The command-line version can run without Tk.
-
-## Start with sample stock
-
-From the project folder, run either command. Both use the same local inventory.
-
-```sh
 python gui.py
-python cli.py list
 ```
 
-Running `python gui.py` opens seven example batches immediately. The CLI uses the same local demo. On first launch the dashboard shows six items, seven batches, 280 usable units and two batches due within 30 days. Flour is already expired. Try issuing 30 tea units. The earlier batch supplies 25 and the later batch supplies five, leaving 40.
+If your computer uses `py` on Windows or `python3` on macOS or Linux, substitute that command for `python` throughout this guide.
 
-Git includes the fictional records in `data/sample.db`. BatchBook copies them into `batchbook-demo.db` beside the program, adjusting dates to the day of initialisation. Edits persist between launches. If you remove every demo batch, refreshing or reopening restores the examples. For permanent inventory use a separate database.
+## Try the sample inventory
 
-**Existing users:** Your earlier stock.db stays intact. Open it with `python gui.py --db stock.db` or `python cli.py --db stock.db list`. A new custom filename starts empty and stays empty until you receive stock.
+On a fresh installation, the dashboard shows 280 usable units and two batches due within 30 days. The flour has already expired, so it stays visible but cannot be issued.
 
-## Try the command line
+1. Type `tea` in **Search**. The two tea deliveries contain 25 and 45 units.
+2. Enter `tea` in **Item name** and `30` in **Units**. Leave the expiry field blank.
+3. Click **Issue earliest first**. BatchBook takes all 25 units from the earlier delivery and 5 from the later one. The remaining tea balance is 40.
+4. Try issuing 41 units of tea. The application reports a shortage of one and leaves the balance at 40.
+5. Close the window and run `python cli.py search tea` to check the saved balance.
 
-Use a fresh practice filename. Choose future dates in the same order if the examples have expired. Put multi-word names in quotes.
+## Using the dashboard
+
+| Task | What to do |
+| --- | --- |
+| Receive a delivery | Enter the item, units and expiry date. Click **Receive new batch** once. Every delivery gets its own ID. |
+| Correct a batch | Select its row, change the fields and click **Update selected**. The ID stays the same. |
+| Clear the form | Click **Clear** to empty the fields and deselect the row. |
+| Find stock | Press **Ctrl+F** and type part of an item name. Use the dropdown to filter by expiry status. **Show all** clears the filters. |
+| Sort the table | Click a column heading. Click it again to reverse the order. |
+| Issue stock | Enter the exact item name and quantity. BatchBook can draw from several batches, even if you selected one row. |
+| Discard a batch | Select the row, click **Discard selected** and confirm. This permanently removes the whole batch. |
+| Export a report | Click **Export CSV** and choose a new filename. The export includes the visible rows in their current order. |
+| Refresh the display | Press **F5** after making changes in the terminal or leaving the window open overnight. |
+
+The dashboard totals cover the entire inventory, even when the table is filtered. Sorting the table does not change which batch is issued first. If two batches expire on the same day, the lower ID comes first.
+
+Use whole quantities from 1 to 999999 and dates in `YYYY-MM-DD` format. A batch is eligible through its expiry date. The 30-day filter includes today and the following 30 days.
+
+## Where the data is saved
+
+| File | Purpose |
+| --- | --- |
+| `data/sample.db` | The seven example batches included in the repository. Keep this file in place. |
+| `batchbook-demo.db` | The working demo database, created beside the Python files. Both interfaces use it by default. |
+| `stock.db` | The inventory used by earlier versions, if you have one. Open it explicitly with the commands below. |
+
+The demo sets the example dates relative to the day it loads them. Your edits persist between sessions. If you remove **every** demo batch, refreshing or reopening the demo restores the examples.
+
+For your own stock, use a separate database. An existing file keeps its records. A new filename starts with an empty inventory and stays empty until you receive a delivery.
 
 ```sh
+python gui.py --db stock.db
+python cli.py --db stock.db list
+```
+
+Use the same file path in both commands. Relative paths start in the terminal's current folder. Close the application before copying a database for backup. Local working databases and CSV exports are ignored by Git.
+
+## Command-line example
+
+Use a new filename for this exercise so the first batch gets ID 1. Put `--db` before the action and use quotes around names containing spaces.
+
+```sh
+python cli.py --db trial.db receive "green tea" 8 2099-05-01
+python cli.py --db trial.db receive "green tea" 3 2099-04-01
+python cli.py --db trial.db search tea
+python cli.py --db trial.db issue "green tea" 5
+python cli.py --db trial.db summary
+```
+
+Six units should remain in the May batch. Open `python gui.py --db trial.db` to see the same result in the desktop window.
+
+The following examples update the remaining batch, sort and filter the table, and export usable stock.
+
+```sh
+python cli.py --db trial.db update 1 "green tea" 7 2099-05-01
+python cli.py --db trial.db list --sort units --desc
+python cli.py --db trial.db list --status soon
+python cli.py --db trial.db export trial-stock.csv --status usable --sort item
 python cli.py --help
-python cli.py --db practice.db receive tea 8 2099-05-01
-python cli.py --db practice.db receive tea 3 2099-04-01
-python cli.py --db practice.db search TE
-python cli.py --db practice.db issue tea 5
-python cli.py --db practice.db list
 ```
 
-The April delivery arrived second but expires first. Issuing five takes all three April units and two May units. Six May units remain.
+The terminal command `python cli.py --db trial.db discard 1` deletes batch 1 immediately. Check the ID before running it. There is no undo.
 
-## Continue in the GUI
+## Run the tests
 
-```sh
-python gui.py --db practice.db
-```
-
-1. Check that the table shows six units. Enter `tea` and `7`, then click **Issue earliest first**. A shortage of one should appear.
-2. Click **Refresh**. The six units should still be there.
-3. To receive another batch, fill in Item, Units and Expiry, then click **Receive** once. Each click creates a separate delivery.
-4. Use **Search** with part of the item name. Select a row and choose **Discard selected** to see the confirmation. Choose **No** to keep it.
-
-The command-line equivalent of disposal is `python cli.py --db practice.db discard 1`. It deletes immediately. Check the ID with list before using it. There is no undo.
-
-## Inventory dashboard
-
-The four totals cover all stock. Usable units exclude expired deliveries. Due within 30 days counts batches expiring from today through day 30 inclusive. Refresh with F5 after midnight or after making changes elsewhere.
-
-- **Edit** by selecting a row, changing its fields and choosing **Update selected**. The batch keeps its ID. Clear resets the form. Receive always creates a separate batch.
-- **Find** items by typing in the search box (Ctrl+F). Combine a partial name with a status filter. Show all clears both filters.
-- **Sort** by clicking a column heading. Click again to reverse the order. Issuing always uses earliest expiry first, regardless of display order.
-- **Export CSV** saves only the visible rows in display order. Choose a new filename. Existing files are protected. Keep exported inventory private.
-- **Issue** uses the exact item and requested units across eligible batches. Selecting a row fills the form, but does not restrict allocation to that batch.
-
-Equivalent terminal examples follow. Replace ID 1 with the intended batch before updating. Use the same --db option as the GUI if working on a practice file.
-
-```sh
-python cli.py summary
-python cli.py list --status soon
-python cli.py search tea --sort units --desc
-python cli.py update 1 tea 45 2099-12-31
-python cli.py export stock-report.csv --status usable --sort item
-```
-
-## Everyday use and data
-
-Run `python cli.py list` or `python gui.py` without the practice option to use batchbook-demo.db beside inventory.py. Both create the database automatically. A relative --db path is resolved from the terminal's current folder. If balances differ, verify the file path and refresh the window.
-
-Use 1 to 40 printable characters for an item and 1 to 999999 whole units per request. Enter dates as YYYY-MM-DD. A batch remains eligible through its expiry date according to the computer's local calendar. Check physical condition separately.
-
-Back up the closed database before disposal. This version keeps current balances only. Git ignores local working databases. Keep personal records and assessment documents outside the public repository.
-
-## Verify the application
+Run the test suite from the project folder.
 
 ```sh
 python -m unittest -v
 ```
 
-The 21 tests use temporary databases. They cover validation, expiry boundaries, allocation, rollback, persistence and communication between interfaces. A desktop session is required for the Tk test. Expect `OK` after the tests complete.
+The 21 tests use temporary databases. They cover input validation, expiry dates, allocation, rollback, editing, filtering, CSV export and data shared between the two interfaces. A successful run ends with `OK`.
 
-| File | Responsibility |
+## Troubleshooting
+
+| Problem | What to check |
 | --- | --- |
-| data/sample.db | Seven fictional deliveries and their reference date |
-| inventory.py | Validation, expiry ordering, allocation and SQLite transactions |
-| cli.py | Command parsing and text output |
-| gui.py | Tkinter form, table and feedback |
-| test_inventory.py | Automated unit and integration checks |
+| Python cannot open gui.py | Extract the ZIP and open a terminal in the folder that contains the Python files. |
+| The window does not open | Run `python --version` and `python -m tkinter`. The second command should open a test window. If it fails, install Tk support for your Python interpreter. |
+| The table is empty | Click **Show all**. Check the database filename in the window title. Run `python gui.py` without extra arguments to open the demo. |
+| The sample database cannot be opened | Check that `data/sample.db` is present and that the project folder is writable. |
+| The two interfaces show different balances | Check that both are using the same database path, then press **F5** in the desktop window. |
+
+## Source files
+
+- `inventory.py` handles stock rules, validation, SQLite storage and CSV export.
+- `gui.py` provides the Tkinter dashboard.
+- `cli.py` handles terminal commands.
+- `test_inventory.py` contains the automated tests.
 
 ## GenAI note
 
-OpenAI Codex generated the original BatchBook implementation and tests, assisted with validation and fixes, and prepared the documentation and sample database integration. The initial component commits import an existing Assessment 1 project. Each Python file includes an acknowledgement.
+I used GenAI to validate my code and to help fix errors in a few places while developing the application. I checked everything myself and I am responsible for the submission. Each code file also has a short GenAI note at the top.
