@@ -333,7 +333,11 @@ class Window:
         if action in ("discard", "update"):
             self.clear()
         self.notify(
-            "Inventory loaded. Changes save automatically."
+            (
+                "Demo stock. Changes save locally. Refresh an empty demo to reload examples."
+                if self.path == DEFAULT.resolve()
+                else "Inventory loaded. Changes save automatically."
+            )
             if action == "list"
             else message
         )

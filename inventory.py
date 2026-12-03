@@ -7,7 +7,7 @@ from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 
-DEFAULT = Path(__file__).with_name("stock.db")
+DEFAULT = Path(__file__).with_name("batchbook-demo.db")
 SAMPLE = DEFAULT.parent / "data" / "sample.db"
 
 
@@ -81,6 +81,25 @@ def export_csv(path, rows):
             writer.writerow((key, item, units, expiry, status))
 
 
+def load_examples(db, today):
+    """Anchor example expiry dates to the first day of the demonstration."""
+    with closing(
+        sqlite3.connect(SAMPLE.resolve().as_uri() + "?mode=ro", uri=True)
+    ) as sample:
+        reference = sample.execute("SELECT reference_date FROM sample_info").fetchone()[
+            0
+        ]
+        shift = today - date.fromisoformat(reference)
+        rows = sample.execute("SELECT item, units, expiry FROM lots ORDER BY id")
+        db.executemany(
+            "INSERT INTO lots(item, units, expiry) VALUES(?,?,?)",
+            (
+                (item, units, (date.fromisoformat(expiry) + shift).isoformat())
+                for item, units, expiry in rows
+            ),
+        )
+
+
 def run(
     action,
     item="",
@@ -98,24 +117,15 @@ def run(
         raise ValueError("Use a working copy of the sample database.")
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        # Check the schema inside the transaction so two first launches cannot
-        # seed twice. An existing empty table means the user cleared the stock.
-        existing = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='lots'"
-        ).fetchone()
-        if not existing:
-            db.execute("""CREATE TABLE lots(
-                id INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT NOT NULL,
-                units INTEGER NOT NULL CHECK(units > 0), expiry TEXT NOT NULL)""")
-            if target == DEFAULT.resolve():
-                uri = SAMPLE.resolve().as_uri() + "?mode=ro"
-                with closing(sqlite3.connect(uri, uri=True)) as sample:
-                    db.executemany(
-                        "INSERT INTO lots(id,item,units,expiry) VALUES(?,?,?,?)",
-                        sample.execute(
-                            "SELECT id,item,units,expiry FROM lots ORDER BY id"
-                        ),
-                    )
+        db.execute("""CREATE TABLE IF NOT EXISTS lots(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT NOT NULL,
+            units INTEGER NOT NULL CHECK(units > 0), expiry TEXT NOT NULL)""")
+        # Only the dedicated demo refills. Never mix examples into a working file.
+        if (
+            target == DEFAULT.resolve()
+            and not db.execute("SELECT 1 FROM lots LIMIT 1").fetchone()
+        ):
+            load_examples(db, date.fromisoformat(now))
         message = "All batches"
         query = ""
         if action == "receive":

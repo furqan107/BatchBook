@@ -45,16 +45,11 @@ python gui.py
 python cli.py list
 ```
 
-On first use, BatchBook initialises stock.db from the bundled data/sample.db. The five fictional deliveries include milk (20), coffee (30), sugar (100) and two tea batches (25 and 50). Issue 30 tea to see the earlier batch used first. The later batch will have 45 left.
+Running `python gui.py` opens seven example batches immediately. The CLI uses the same local demo. On first launch the dashboard shows six items, seven batches, 280 usable units and two batches due within 30 days. Flour is already expired. Try issuing 30 tea units. The earlier batch supplies 25 and the later batch supplies five, leaving 40.
 
-Existing inventories stay unchanged, even after the last batch is discarded. To try the examples alongside existing stock, copy the template to a **new** filename. On Windows PowerShell, run these commands once to create a separate demo and open it.
+Git includes the fictional records in `data/sample.db`. BatchBook copies them into `batchbook-demo.db` beside the program, adjusting dates to the day of initialisation. Edits persist between launches. If you remove every demo batch, refreshing or reopening restores the examples. For permanent inventory use a separate database.
 
-```powershell
-Copy-Item data/sample.db demo.db -Confirm
-python gui.py --db demo.db
-```
-
-Use a new custom filename such as `python gui.py --db empty.db` to start without examples. Only the example database is tracked in Git. Changes to working databases stay on your computer.
+**Existing users:** Your earlier stock.db stays intact. Open it with `python gui.py --db stock.db` or `python cli.py --db stock.db list`. A new custom filename starts empty and stays empty until you receive stock.
 
 ## Try the command line
 
@@ -106,11 +101,11 @@ python cli.py export stock-report.csv --status usable --sort item
 
 ## Everyday use and data
 
-Run `python cli.py list` or `python gui.py` without the practice option to use stock.db beside inventory.py. Both create the database automatically. A relative --db path is resolved from the terminal's current folder. If balances differ, verify the file path and refresh the window.
+Run `python cli.py list` or `python gui.py` without the practice option to use batchbook-demo.db beside inventory.py. Both create the database automatically. A relative --db path is resolved from the terminal's current folder. If balances differ, verify the file path and refresh the window.
 
 Use 1 to 40 printable characters for an item and 1 to 999999 whole units per request. Enter dates as YYYY-MM-DD. A batch remains eligible through its expiry date according to the computer's local calendar. Check physical condition separately.
 
-Back up the closed database before disposal. This version keeps current balances only. Local database files are ignored by Git. Keep personal records and assessment documents outside the public repository.
+Back up the closed database before disposal. This version keeps current balances only. Git ignores local working databases. Keep personal records and assessment documents outside the public repository.
 
 ## Verify the application
 
@@ -118,11 +113,11 @@ Back up the closed database before disposal. This version keeps current balances
 python -m unittest -v
 ```
 
-The 20 tests use temporary databases. They cover validation, expiry boundaries, allocation, rollback, persistence and communication between interfaces. A desktop session is required for the Tk test. Expect `OK` after the tests complete.
+The 21 tests use temporary databases. They cover validation, expiry boundaries, allocation, rollback, persistence and communication between interfaces. A desktop session is required for the Tk test. Expect `OK` after the tests complete.
 
 | File | Responsibility |
 | --- | --- |
-| data/sample.db | Read-only example source for new default inventories |
+| data/sample.db | Seven fictional deliveries and their reference date |
 | inventory.py | Validation, expiry ordering, allocation and SQLite transactions |
 | cli.py | Command parsing and text output |
 | gui.py | Tkinter form, table and feedback |

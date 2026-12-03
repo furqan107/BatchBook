@@ -30,18 +30,28 @@ class Checks(unittest.TestCase):
             **extra
         )[1]
 
-    def test_default_starts_with_examples_once(self):
+    def test_default_demo_preserves_edits_and_refills_when_empty(self):
         with patch("inventory.DEFAULT", self.path):
             rows = self.call("list")
-            self.assertEqual(len(rows), 5)
+            self.assertEqual(summary(rows, date(2030, 1, 1)), (6, 7, 280, 2))
             self.assertEqual(self.call("list"), rows)
             self.assertIn(
-                "25 from #5, 5 from #1",
+                "25 from #5, 5 from #3",
                 run("issue", "tea", "30", path=self.path, today=date(2030, 1, 1))[0],
             )
+            self.assertEqual(self.call("search", "tea")[0][2], 40)
             for row in self.call("list"):
                 self.call("discard", batch=str(row[0]))
-            self.assertEqual(self.call("list"), [])
+            self.assertEqual(len(self.call("list")), 7)
+
+    def test_demo_dates_follow_first_launch_only(self):
+        with patch("inventory.DEFAULT", self.path):
+            start = date(2045, 5, 1)
+            rows = self.call("list", today=start)
+            self.assertEqual(summary(rows, start), (6, 7, 280, 2))
+            later = self.call("list", today=date(2045, 6, 1))
+            self.assertEqual([r[3] for r in rows], [r[3] for r in later])
+            self.assertEqual(sum(r[4] == "Expired" for r in later), 3)
 
     def test_existing_default_is_preserved(self):
         original = self.call("receive", "rice", "7", "2031-01-01")
