@@ -78,11 +78,31 @@ python gui.py --db practice.db
 ```
 
 1. Check that the table shows six units. Enter `tea` and `7`, then click **Issue earliest first**. A shortage of one should appear.
-2. Click **Show all / refresh**. The six units should still be there.
+2. Click **Refresh**. The six units should still be there.
 3. To receive another batch, fill in Item, Units and Expiry, then click **Receive** once. Each click creates a separate delivery.
 4. Use **Search** with part of the item name. Select a row and choose **Discard selected** to see the confirmation. Choose **No** to keep it.
 
 The command-line equivalent of disposal is `python cli.py --db practice.db discard 1`. It deletes immediately. Check the ID with list before using it. There is no undo.
+
+## Inventory dashboard
+
+The four totals cover all stock. Usable units exclude expired deliveries. Due within 30 days counts batches expiring from today through day 30 inclusive. Refresh with F5 after midnight or after making changes elsewhere.
+
+- **Edit** by selecting a row, changing its fields and choosing **Update selected**. The batch keeps its ID. Clear resets the form. Receive always creates a separate batch.
+- **Find** items by typing in the search box (Ctrl+F). Combine a partial name with a status filter. Show all clears both filters.
+- **Sort** by clicking a column heading. Click again to reverse the order. Issuing always uses earliest expiry first, regardless of display order.
+- **Export CSV** saves only the visible rows in display order. Choose a new filename. Existing files are protected. Keep exported inventory private.
+- **Issue** uses the exact item and requested units across eligible batches. Selecting a row fills the form, but does not restrict allocation to that batch.
+
+Equivalent terminal examples follow. Replace ID 1 with the intended batch before updating. Use the same --db option as the GUI if working on a practice file.
+
+```sh
+python cli.py summary
+python cli.py list --status soon
+python cli.py search tea --sort units --desc
+python cli.py update 1 tea 45 2099-12-31
+python cli.py export stock-report.csv --status usable --sort item
+```
 
 ## Everyday use and data
 
@@ -98,7 +118,7 @@ Back up the closed database before disposal. This version keeps current balances
 python -m unittest -v
 ```
 
-The 15 tests use temporary databases. They cover validation, expiry boundaries, allocation, rollback, persistence and communication between interfaces. A desktop session is required for the Tk test. Expect `OK` after the tests complete.
+The 20 tests use temporary databases. They cover validation, expiry boundaries, allocation, rollback, persistence and communication between interfaces. A desktop session is required for the Tk test. Expect `OK` after the tests complete.
 
 | File | Responsibility |
 | --- | --- |

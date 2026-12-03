@@ -1,9 +1,10 @@
 # GenAI acknowledgement: OpenAI Codex generated this implementation.
 """Single-site batch inventory. Each operation opens its own transaction."""
 
+import csv
 import sqlite3
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 DEFAULT = Path(__file__).with_name("stock.db")
@@ -31,7 +32,65 @@ def day(value):
     return value
 
 
-def run(action, item="", units="", expiry="", batch="", path=DEFAULT, today=None):
+COLUMNS = ("ID", "Item", "Units", "Expiry", "Status")
+FILTERS = ("All batches", "Usable", "Due in 30 days", "Expired")
+
+
+def due_soon(row, today=None):
+    now = today or date.today()
+    return now <= date.fromisoformat(row[3]) <= now + timedelta(days=30)
+
+
+def summary(rows, today=None):
+    """Count distinct items, batches, eligible units and batches due soon."""
+    return (
+        len({r[1] for r in rows}),
+        len(rows),
+        sum(r[2] for r in rows if r[4] == "Usable"),
+        sum(due_soon(r, today) for r in rows),
+    )
+
+
+def view(
+    rows, query="", status=FILTERS[0], sort="expiry", descending=False, today=None
+):
+    """Filter and sort a snapshot without changing stock allocation order."""
+    term = " ".join(query.split()).casefold()
+    index = [c.lower() for c in COLUMNS].index(sort)
+    matches = [
+        r
+        for r in rows
+        if term in r[1]
+        and (
+            status == FILTERS[0]
+            or r[4] == status
+            or (status == FILTERS[2] and due_soon(r, today))
+        )
+    ]
+    return sorted(matches, key=lambda r: r[index], reverse=descending)
+
+
+def export_csv(path, rows):
+    """Create a new spreadsheet-readable file without overwriting existing data."""
+    with open(path, "x", newline="", encoding="utf-8-sig") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(COLUMNS)
+        for key, item, units, expiry, status in rows:
+            if item.startswith(("=", "+", "-", "@")):
+                item = "'" + item
+            writer.writerow((key, item, units, expiry, status))
+
+
+def run(
+    action,
+    item="",
+    units="",
+    expiry="",
+    batch="",
+    path=DEFAULT,
+    today=None,
+    expected=None,
+):
     """Return (feedback, visible rows). A failed operation rolls back all changes."""
     now = (today or date.today()).isoformat()
     target = Path(path).resolve()
@@ -53,7 +112,9 @@ def run(action, item="", units="", expiry="", batch="", path=DEFAULT, today=None
                 with closing(sqlite3.connect(uri, uri=True)) as sample:
                     db.executemany(
                         "INSERT INTO lots(id,item,units,expiry) VALUES(?,?,?,?)",
-                        sample.execute("SELECT id,item,units,expiry FROM lots ORDER BY id"),
+                        sample.execute(
+                            "SELECT id,item,units,expiry FROM lots ORDER BY id"
+                        ),
                     )
         message = "All batches"
         query = ""
@@ -88,12 +149,27 @@ def run(action, item="", units="", expiry="", batch="", path=DEFAULT, today=None
             if remaining:
                 raise ValueError(f"Short by {remaining} usable units. Nothing issued.")
             message = "Issued " + ", ".join(taken)
-        elif action == "discard":
+        elif action in ("discard", "update"):
             if not batch.isdecimal() or not 0 < int(batch) < 2**63:
                 raise ValueError("Enter a positive batch ID.")
-            if not db.execute("DELETE FROM lots WHERE id=?", (int(batch),)).rowcount:
+            current = db.execute(
+                "SELECT item,units,expiry FROM lots WHERE id=?", (int(batch),)
+            ).fetchone()
+            if current is None:
                 raise ValueError("Batch not found.")
-            message = f"Discarded entire batch #{batch}."
+            if expected is not None and current != expected:
+                raise ValueError("This batch changed. Refresh and select it again.")
+            if action == "discard":
+                db.execute("DELETE FROM lots WHERE id=?", (int(batch),))
+                message = f"Discarded entire batch #{batch}."
+            else:
+                if day(expiry) < now and expiry != current[2]:
+                    raise ValueError("A new expiry cannot be in the past.")
+                db.execute(
+                    "UPDATE lots SET item=?,units=?,expiry=? WHERE id=?",
+                    (name(item), quantity(units), expiry, int(batch)),
+                )
+                message = f"Updated batch #{batch}."
         elif action == "search":
             query = name(item)
             message = f"Matches for {query}"

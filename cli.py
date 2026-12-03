@@ -3,7 +3,7 @@
 
 import argparse
 import sqlite3
-from inventory import DEFAULT, run
+from inventory import DEFAULT, COLUMNS, FILTERS, export_csv, run, summary, view
 
 
 def main():
@@ -15,7 +15,10 @@ def main():
         issue=["item", "units"],
         search=["item"],
         discard=["batch"],
+        update=["batch", "item", "units", "expiry"],
         list=[],
+        summary=[],
+        export=["file"],
     ).items():
         command = commands.add_parser(action)
         for field in fields:
@@ -23,12 +26,45 @@ def main():
                 field,
                 help={
                     "expiry": "YYYY-MM-DD",
-                    "batch": "ID of entire batch to permanently remove",
+                    "batch": "Batch ID (discard removes the whole batch)",
                 }.get(field),
             )
+        if action in ("list", "search", "export"):
+            command.add_argument(
+                "--status", choices=["all", "usable", "soon", "expired"], default="all"
+            )
+            command.add_argument(
+                "--sort", choices=[c.lower() for c in COLUMNS], default="expiry"
+            )
+            command.add_argument("--desc", action="store_true")
+        if action == "export":
+            command.add_argument("--query", default="")
+    args = vars(parser.parse_args())
+    action = args["action"]
     try:
-        message, rows = run(**vars(parser.parse_args()))
-    except (ValueError, sqlite3.Error) as error:
+        status = FILTERS[
+            ["all", "usable", "soon", "expired"].index(args.pop("status", "all"))
+        ]
+        sort = args.pop("sort", "expiry")
+        desc = args.pop("desc", False)
+        query = args.pop("query", "")
+        filename = args.pop("file", None)
+        if action in ("summary", "export"):
+            args["action"] = "list"
+        message, rows = run(**args)
+        if action == "summary":
+            for label, value in zip(
+                ("Items", "Batches", "Usable units", "Due within 30 days"),
+                summary(rows),
+            ):
+                print(f"{label}: {value}")
+            return
+        rows = view(rows, query, status, sort, desc)
+        if action == "export":
+            export_csv(filename, rows)
+            print(f"Exported {len(rows)} batches to {filename}")
+            return
+    except (ValueError, sqlite3.Error, OSError) as error:
         parser.exit(1, f"Error: {error}\n")
     print(message)
     print(f"{'ID':<6} {'Item':<40} {'Units':>7}   Expiry       Status")

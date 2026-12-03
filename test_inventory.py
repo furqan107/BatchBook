@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 from gui import Window
-from inventory import SAMPLE, run
+from inventory import SAMPLE, run, view, summary, export_csv
 
 
 class Checks(unittest.TestCase):
@@ -35,9 +35,10 @@ class Checks(unittest.TestCase):
             rows = self.call("list")
             self.assertEqual(len(rows), 5)
             self.assertEqual(self.call("list"), rows)
-            self.assertIn("25 from #5, 5 from #1", run(
-                "issue", "tea", "30", path=self.path, today=date(2030, 1, 1)
-            )[0])
+            self.assertIn(
+                "25 from #5, 5 from #1",
+                run("issue", "tea", "30", path=self.path, today=date(2030, 1, 1))[0],
+            )
             for row in self.call("list"):
                 self.call("discard", batch=str(row[0]))
             self.assertEqual(self.call("list"), [])
@@ -110,6 +111,80 @@ class Checks(unittest.TestCase):
         self.assertEqual(self.call("discard", batch="1"), [])
         with self.assertRaises(ValueError):
             self.call("discard", batch="1")
+
+    def test_filter_boundaries_and_totals(self):
+        rows = [
+            (1, "tea", 2, "2029-12-31", "Expired"),
+            (2, "tea", 5, "2030-01-01", "Usable"),
+            (3, "milk", 12, "2030-01-31", "Usable"),
+            (4, "rice", 7, "2030-02-01", "Usable"),
+        ]
+        today = date(2030, 1, 1)
+        self.assertEqual(summary(rows, today), (3, 4, 24, 2))
+        self.assertEqual(view(rows, status="Due in 30 days", today=today), rows[1:3])
+        self.assertEqual(view(rows, "TE", status="Expired"), rows[:1])
+        self.assertEqual(
+            [r[2] for r in view(rows, sort="units", descending=True)], [12, 7, 5, 2]
+        )
+
+    def test_update_and_stale_selection(self):
+        self.call("receive", "tea", "3", "2031-01-01")
+        updated = self.call("update", "coffee", "5", "2032-01-01", batch="1")
+        self.assertEqual(updated[0][:4], (1, "coffee", 5, "2032-01-01"))
+        for action in ("update", "discard"):
+            with self.assertRaisesRegex(ValueError, "changed"):
+                run(
+                    action, batch="1", path=self.path, expected=("tea", 3, "2031-01-01")
+                )
+        with self.assertRaises(ValueError):
+            self.call("update", "coffee", "0", "2032-01-01", batch="1")
+        self.assertEqual(self.call("list"), updated)
+
+    def test_export_protects_existing_files(self):
+        target = self.path.with_suffix(".csv")
+        rows = self.call("receive", "=1+1", "3", "2031-01-01")
+        export_csv(target, rows)
+        with self.assertRaises(FileExistsError):
+            export_csv(target, [])
+        self.assertIn("'=1+1", target.read_text(encoding="utf-8-sig"))
+
+    def test_cli_dashboard_actions(self):
+        self.cli("receive", "tea", "4", "2099-01-01")
+        self.assertEqual(
+            self.cli("update", "1", "coffee", "7", "2099-02-01").returncode, 0
+        )
+        self.assertIn("Usable units: 7", self.cli("summary").stdout)
+        self.assertIn(
+            "coffee",
+            self.cli("list", "--status", "usable", "--sort", "units", "--desc").stdout,
+        )
+        target = self.path.with_suffix(".csv")
+        self.assertEqual(
+            self.cli("export", str(target), "--query", "COF").returncode, 0
+        )
+        self.assertIn("coffee", target.read_text(encoding="utf-8-sig"))
+
+    def test_gui_edit_filter_and_export(self):
+        self.cli("receive", "tea", "4", "2099-01-01")
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        app = Window(root, self.path)
+        app.grid.selection_set("1")
+        root.update()
+        self.assertEqual(app.fields["item"].get(), "tea")
+        app.fields["units"].delete(0, "end")
+        app.fields["units"].insert(0, "9")
+        app.buttons["update"].invoke()
+        self.assertEqual(app.metrics[2]["text"], "9")
+        app.query.set("milk")
+        self.assertEqual(app.visible, [])
+        app.query.set("TE")
+        self.assertEqual(len(app.visible), 1)
+        target = self.path.with_suffix(".csv")
+        with patch("gui.filedialog.asksaveasfilename", return_value=str(target)):
+            app.export()
+        self.assertIn("tea,9", target.read_text(encoding="utf-8-sig"))
 
     def test_bad_file(self):
         import sqlite3
