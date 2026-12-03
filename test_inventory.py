@@ -1,4 +1,4 @@
-# GenAI acknowledgement: OpenAI Codex generated these tests.
+
 """Run with python -m unittest -v from the application directory."""
 
 import subprocess

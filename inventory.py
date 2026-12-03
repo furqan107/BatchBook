@@ -1,4 +1,4 @@
-# GenAI acknowledgement: OpenAI Codex generated this implementation.
+
 """Single-site batch inventory. Each operation opens its own transaction."""
 
 import csv

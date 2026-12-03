@@ -1,4 +1,4 @@
-# GenAI acknowledgement: OpenAI Codex generated this implementation.
+
 """Command-line interface for BatchBook."""
 
 import argparse

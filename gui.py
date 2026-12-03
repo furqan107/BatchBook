@@ -1,4 +1,4 @@
-# GenAI acknowledgement: OpenAI Codex generated this implementation.
+
 """BatchBook desktop inventory dashboard."""
 
 import argparse
