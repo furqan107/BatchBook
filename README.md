@@ -36,6 +36,26 @@ python -m tkinter
 
 If Tk is missing, install the Tcl/Tk support package for your Python interpreter. The command-line version can run without Tk.
 
+## Start with sample stock
+
+From the project folder, run either command. Both use the same local inventory.
+
+```sh
+python gui.py
+python cli.py list
+```
+
+On first use, BatchBook initialises stock.db from the bundled data/sample.db. The five fictional deliveries include milk (20), coffee (30), sugar (100) and two tea batches (25 and 50). Issue 30 tea to see the earlier batch used first. The later batch will have 45 left.
+
+Existing inventories stay unchanged, even after the last batch is discarded. To try the examples alongside existing stock, copy the template to a **new** filename. On Windows PowerShell, run these commands once to create a separate demo and open it.
+
+```powershell
+Copy-Item data/sample.db demo.db -Confirm
+python gui.py --db demo.db
+```
+
+Use a new custom filename such as `python gui.py --db empty.db` to start without examples. Only the example database is tracked in Git. Changes to working databases stay on your computer.
+
 ## Try the command line
 
 Use a fresh practice filename. Choose future dates in the same order if the examples have expired. Put multi-word names in quotes.
@@ -78,15 +98,16 @@ Back up the closed database before disposal. This version keeps current balances
 python -m unittest -v
 ```
 
-The 12 tests use temporary databases. They cover validation, expiry boundaries, allocation, rollback, persistence and communication between interfaces. A desktop session is required for the Tk test. Expect `OK` after the tests complete.
+The 15 tests use temporary databases. They cover validation, expiry boundaries, allocation, rollback, persistence and communication between interfaces. A desktop session is required for the Tk test. Expect `OK` after the tests complete.
 
 | File | Responsibility |
 | --- | --- |
+| data/sample.db | Read-only example source for new default inventories |
 | inventory.py | Validation, expiry ordering, allocation and SQLite transactions |
 | cli.py | Command parsing and text output |
 | gui.py | Tkinter form, table and feedback |
 | test_inventory.py | Automated unit and integration checks |
 
-## AI acknowledgement
+## GenAI note
 
-OpenAI Codex generated the original BatchBook application and tests, prepared the repository documentation and assisted with verification. The component imports record the transfer of existing work into Git. They do not reconstruct the original development timeline.
+OpenAI Codex generated the original BatchBook implementation and tests, assisted with validation and fixes, and prepared the documentation and sample database integration. The initial component commits import an existing Assessment 1 project. Each Python file includes an acknowledgement.

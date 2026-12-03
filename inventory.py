@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 
 DEFAULT = Path(__file__).with_name("stock.db")
+SAMPLE = DEFAULT.parent / "data" / "sample.db"
 
 
 def name(value):
@@ -33,11 +34,27 @@ def day(value):
 def run(action, item="", units="", expiry="", batch="", path=DEFAULT, today=None):
     """Return (feedback, visible rows). A failed operation rolls back all changes."""
     now = (today or date.today()).isoformat()
+    target = Path(path).resolve()
+    if target == SAMPLE.resolve():
+        raise ValueError("Use a working copy of the sample database.")
     with closing(sqlite3.connect(path)) as db, db:
-        db.execute("""CREATE TABLE IF NOT EXISTS lots(
-            id INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT NOT NULL,
-            units INTEGER NOT NULL CHECK(units > 0), expiry TEXT NOT NULL)""")
         db.execute("BEGIN IMMEDIATE")
+        # Check the schema inside the transaction so two first launches cannot
+        # seed twice. An existing empty table means the user cleared the stock.
+        existing = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='lots'"
+        ).fetchone()
+        if not existing:
+            db.execute("""CREATE TABLE lots(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT NOT NULL,
+                units INTEGER NOT NULL CHECK(units > 0), expiry TEXT NOT NULL)""")
+            if target == DEFAULT.resolve():
+                uri = SAMPLE.resolve().as_uri() + "?mode=ro"
+                with closing(sqlite3.connect(uri, uri=True)) as sample:
+                    db.executemany(
+                        "INSERT INTO lots(id,item,units,expiry) VALUES(?,?,?,?)",
+                        sample.execute("SELECT id,item,units,expiry FROM lots ORDER BY id"),
+                    )
         message = "All batches"
         query = ""
         if action == "receive":

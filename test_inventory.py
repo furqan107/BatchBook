@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 from gui import Window
-from inventory import run
+from inventory import SAMPLE, run
 
 
 class Checks(unittest.TestCase):
@@ -29,6 +29,27 @@ class Checks(unittest.TestCase):
             today=extra.pop("today", date(2030, 1, 1)),
             **extra
         )[1]
+
+    def test_default_starts_with_examples_once(self):
+        with patch("inventory.DEFAULT", self.path):
+            rows = self.call("list")
+            self.assertEqual(len(rows), 5)
+            self.assertEqual(self.call("list"), rows)
+            self.assertIn("25 from #5, 5 from #1", run(
+                "issue", "tea", "30", path=self.path, today=date(2030, 1, 1)
+            )[0])
+            for row in self.call("list"):
+                self.call("discard", batch=str(row[0]))
+            self.assertEqual(self.call("list"), [])
+
+    def test_existing_default_is_preserved(self):
+        original = self.call("receive", "rice", "7", "2031-01-01")
+        with patch("inventory.DEFAULT", self.path):
+            self.assertEqual(self.call("list"), original)
+
+    def test_template_cannot_be_modified_through_app(self):
+        with self.assertRaisesRegex(ValueError, "working copy"):
+            run("discard", batch="1", path=SAMPLE)
 
     def test_empty(self):
         self.assertEqual(self.call("list"), [])
